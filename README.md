@@ -15,7 +15,7 @@ and unstructured online resources. ProjectCompass solves this by offering:
 - A curated library of 14 project ideas across 6 categories
 - A 5-step guided quiz that matches projects to your skill, time, and goals
 - Clear project briefs with scope boundaries, core features, and what to avoid
-- A full admin panel for managing all project and category content
+- An admin dashboard for managing project and category content
 
 ---
 
@@ -132,7 +132,7 @@ body and UI sizes.
 ### Step 1 — Clone the repository 
 
 ```bash
-git clone https://github.com/Morani/ProjectCompass.git
+git clone https://github.com/Moorani/ProjectCompass.git
 cd ProjectCompass
 ``` 
 
@@ -233,12 +233,27 @@ http://localhost:5173
 
 Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a private environment, then run `npm run admin:provision` from the repository root. Use a unique password of at least 15 characters and at most 72 UTF-8 bytes. Provisioning creates or resets that admin account and invalidates its existing sessions. Sign in at `/login` with the provisioned credentials.
 
-### Upgrading a deployed instance
+## Review and deploy from your browser
 
-1. Take the old API offline and back up the database. Old releases allowed public signup to create administrators. Review existing accounts and catalog changes against trusted records.
-2. Set a fresh `JWT_SECRET` on the backend. Run `npx prisma migrate deploy` with the production database connection. The migration preserves accounts and catalog data and removes admin access from every existing account.
-3. Run `npm run admin:provision` against the migrated database for each verified administrator, using a fresh password supplied through a private environment. Remove the provisioning password from that environment when done.
-4. Deploy the updated API and frontend. Set the backend's `CLIENT_URL` to the frontend origin. If the API is behind a reverse proxy, set `TRUST_PROXY_HOPS` to the verified number of trusted hops on every route to the API. With the default value of `0`, requests are limited by their direct connection IP. Login limits are per API process.
+### Review the frontend preview
+
+1. Open the GitHub branch comparison to review the changes. [Compare with main](https://github.com/Moorani/ProjectCompass/compare/main...security-and-design)
+2. In the Vercel project, open **Deployments**, choose the latest **Preview** for the review branch, and click **Visit**. Check that the homepage loads and that the **Admin** sign-in screen has no public registration option. [Vercel deployments](https://vercel.com/mooranis-projects/projectcompass/deployments)
+3. The preview deploys the frontend. Testing admin sign-in and catalog edits there also requires an updated API, a database with the new migration, and a provisioned admin. For a staging preview, set the Vercel Preview variable `VITE_API_URL` to the staging API URL with `/api` at the end and allow that preview origin in the staging API's `CLIENT_URL`.
+
+### Roll out the security update to production
+
+The database migration preserves user accounts and catalog data and removes every existing admin role. The old public registration flow granted admin access, so restore privileges only for verified admins. Plan for a short API outage during the cutover.
+
+1. In Render and Vercel, check which Git branch each production service deploys and whether a merge triggers deployment. Pause automatic production deploys where needed so you can control the order. Review existing accounts and catalog changes against trusted records.
+2. Take the old API offline and back up production PostgreSQL. Use the updated Git revision in a trusted environment with access to the production database for the next two commands.
+3. In Render, set `JWT_SECRET` to a fresh value generated with `openssl rand -hex 32` and set `CLIENT_URL` to `https://projectcompass.vercel.app`. If the service is behind a reverse proxy, configure `TRUST_PROXY_HOPS` using the verified number of trusted proxy hops. Login limits are per API process.
+4. With the production `DATABASE_URL` set, run `npx prisma migrate deploy` from the repository root using the updated code.
+5. Set `ADMIN_EMAIL` and a fresh `ADMIN_PASSWORD` privately in that environment and run `npm run admin:provision` from the repository root. Repeat for each verified admin. Use at least 15 characters and at most 72 UTF-8 bytes for each password. Remove the provisioning password from the environment afterward.
+6. Bring up the updated Render API. Check that its root URL responds, then deploy the matching Vercel frontend. The Vercel production `VITE_API_URL` should be `https://projectcompass-api.onrender.com/api`.
+7. In a private browser window, confirm public project browsing works and that **Admin** asks you to sign in. Sign in with your newly provisioned credentials and verify catalog access using a disposable test record.
+
+If sign-in fails after deployment, check the Render logs and verify that provisioning used the same database as the live API. If the browser shows a network or CORS error, check `CLIENT_URL` on Render and `VITE_API_URL` on Vercel.
 
 ---
 
