@@ -15,7 +15,7 @@ and unstructured online resources. ProjectCompass solves this by offering:
 - A curated library of 14 project ideas across 6 categories
 - A 5-step guided quiz that matches projects to your skill, time, and goals
 - Clear project briefs with scope boundaries, core features, and what to avoid
-- A full admin panel for managing all project and category content
+- An admin dashboard for managing project and category content
 
 ---
 
@@ -23,7 +23,6 @@ and unstructured online resources. ProjectCompass solves this by offering:
 
 - **Frontend:** https://projectcompass.vercel.app
 - **Backend API:** https://projectcompass-api.onrender.com
-- **Admin login:** admin@projectcompass.com / admin123
 
 ---
 
@@ -37,14 +36,14 @@ and unstructured online resources. ProjectCompass solves this by offering:
 - **Project detail page** — Full brief with breadcrumb navigation, tech stack chips,
   core features, what not to build, optional extensions, and a Narrow My Project CTA
 - **Narrow My Project** — 5-step guided quiz with rule-based filtering, warnings, and a results page
-- **Authentication** — Register and login for admin access
+- **Authentication** — Sign in with a provisioned admin account
 - **Footer** — Consistent site-wide footer with navigation links and brand identity
 
 ### Admin-Facing
 - **Dashboard overview** — Stats cards, category bar chart, difficulty breakdown, recent projects table
 - **Manage projects** — View, search, filter, add, edit, and delete all projects
 - **Manage categories** — View, add, edit, and delete all categories
-- **Protected routes** — All admin pages require a valid JWT token
+- **Protected routes** — Catalog edits require a valid admin session
 
 ---
 
@@ -133,7 +132,7 @@ body and UI sizes.
 ### Step 1 — Clone the repository 
 
 ```bash
-git clone https://github.com/Morani/ProjectCompass.git
+git clone https://github.com/Moorani/ProjectCompass.git
 cd ProjectCompass
 ``` 
 
@@ -149,11 +148,13 @@ npm install
 
 Create a `.env` file in the root directory:
 
+```dotenv
 DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/projectcompass"
 PORT=3000
-JWT_SECRET=projectcompass_secret_key_2024
+JWT_SECRET=YOUR_RANDOM_64_HEX_CHARACTER_SECRET
+```
 
-Replace `YOUR_PASSWORD` with your actual PostgreSQL password.
+Replace `YOUR_PASSWORD` with your PostgreSQL password and generate the JWT secret with `openssl rand -hex 32`.
 
 ---
 
@@ -168,7 +169,7 @@ CREATE DATABASE projectcompass;
 Run Prisma migrations to create the tables:
 
 ```bash
-npx prisma migrate dev --name init
+npx prisma migrate dev
 ```
 
 Generate the Prisma client:
@@ -186,7 +187,6 @@ npm run seed
 ```
 
 This creates:
-- 1 admin user: `admin@projectcompass.com` / `admin123`
 - 6 categories
 - 14 curated project ideas
 
@@ -231,9 +231,29 @@ Frontend runs at: `http://localhost:5173`
 Open your browser and go to:
 http://localhost:5173
 
-To access the admin dashboard, go to `/login` and use:
-- Email: `admin@projectcompass.com`
-- Password: `admin123`
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a private environment, then run `npm run admin:provision` from the repository root. Use a unique password of at least 15 characters and at most 72 UTF-8 bytes. Provisioning creates or resets that admin account and invalidates its existing sessions. Sign in at `/login` with the provisioned credentials.
+
+## Review and deploy from your browser
+
+### Review the frontend preview
+
+1. Open the GitHub branch comparison to review the changes. [Compare with main](https://github.com/Moorani/ProjectCompass/compare/main...security-and-design)
+2. In the Vercel project, open **Deployments**, choose the latest **Preview** for the review branch, and click **Visit**. Check that the homepage loads and that the **Admin** sign-in screen has no public registration option. [Vercel deployments](https://vercel.com/mooranis-projects/projectcompass/deployments)
+3. The preview deploys the frontend. Testing admin sign-in and catalog edits there also requires an updated API, a database with the new migration, and a provisioned admin. For a staging preview, set the Vercel Preview variable `VITE_API_URL` to the staging API URL with `/api` at the end and allow that preview origin in the staging API's `CLIENT_URL`.
+
+### Roll out the security update to production
+
+The database migration preserves user accounts and catalog data and removes every existing admin role. The old public registration flow granted admin access, so restore privileges only for verified admins. Plan for a short API outage during the cutover.
+
+1. In Render and Vercel, check which Git branch each production service deploys and whether a merge triggers deployment. Pause automatic production deploys where needed so you can control the order. Review existing accounts and catalog changes against trusted records.
+2. Take the old API offline and back up production PostgreSQL. Use the updated Git revision in a trusted environment with access to the production database for the next two commands.
+3. In Render, set `JWT_SECRET` to a fresh value generated with `openssl rand -hex 32` and set `CLIENT_URL` to `https://projectcompass.vercel.app`. If the service is behind a reverse proxy, configure `TRUST_PROXY_HOPS` using the verified number of trusted proxy hops. Login limits are per API process.
+4. With the production `DATABASE_URL` set, run `npx prisma migrate deploy` from the repository root using the updated code.
+5. Set `ADMIN_EMAIL` and a fresh `ADMIN_PASSWORD` privately in that environment and run `npm run admin:provision` from the repository root. Repeat for each verified admin. Use at least 15 characters and at most 72 UTF-8 bytes for each password. Remove the provisioning password from the environment afterward.
+6. Bring up the updated Render API. Check that its root URL responds, then deploy the matching Vercel frontend. The Vercel production `VITE_API_URL` should be `https://projectcompass-api.onrender.com/api`.
+7. In a private browser window, confirm public project browsing works and that **Admin** asks you to sign in. Sign in with your newly provisioned credentials and verify catalog access using a disposable test record.
+
+If sign-in fails after deployment, check the Render logs and verify that provisioning used the same database as the live API. If the browser shows a network or CORS error, check `CLIENT_URL` on Render and `VITE_API_URL` on Vercel.
 
 ---
 
@@ -246,7 +266,7 @@ ProjectCompass/
 │   ├── prisma/
 │   │   └── client.js                   Shared Prisma client instance
 │   ├── routes/
-│   │   ├── authRoutes.js               POST /api/auth/login, /api/auth/register
+│   │   ├── authRoutes.js               POST /api/auth/login
 │   │   ├── projectRoutes.js            CRUD routes for /api/projects
 │   │   └── categoryRoutes.js           CRUD routes for /api/categories
 │   ├── services/
@@ -285,7 +305,6 @@ ProjectCompass/
 │   │       ├── ProjectDetailPage.jsx / .css
 │   │       ├── NarrowPage.jsx / .css
 │   │       ├── LoginPage.jsx
-│   │       ├── RegisterPage.jsx
 │   │       ├── AuthPages.css
 │   │       ├── NotFoundPage.jsx
 │   │       └── admin/
@@ -311,7 +330,6 @@ ProjectCompass/
 ### Authentication
 | Method | Endpoint | Description | Auth Required |
 |--------|----------|-------------|---------------|
-| POST | /api/auth/register | Create new admin account | No |
 | POST | /api/auth/login | Login and receive JWT token | No |
 
 ### Projects
@@ -319,18 +337,18 @@ ProjectCompass/
 |--------|----------|-------------|---------------|
 | GET | /api/projects | List all projects (supports filters) | No |
 | GET | /api/projects/:id | Get single project with category | No |
-| POST | /api/projects | Create new project | Yes |
-| PUT | /api/projects/:id | Update existing project | Yes |
-| DELETE | /api/projects/:id | Delete a project | Yes |
+| POST | /api/projects | Create new project | Admin |
+| PUT | /api/projects/:id | Update existing project | Admin |
+| DELETE | /api/projects/:id | Delete a project | Admin |
 
 ### Categories
 | Method | Endpoint | Description | Auth Required |
 |--------|----------|-------------|---------------|
 | GET | /api/categories | List all categories with projects | No |
 | GET | /api/categories/:id | Get single category with projects | No |
-| POST | /api/categories | Create new category | Yes |
-| PUT | /api/categories/:id | Update existing category | Yes |
-| DELETE | /api/categories/:id | Delete a category | Yes |
+| POST | /api/categories | Create new category | Admin |
+| PUT | /api/categories/:id | Update existing category | Admin |
+| DELETE | /api/categories/:id | Delete a category | Admin |
 
 ### Query Parameters for GET /api/projects
 | Parameter | Type | Description |

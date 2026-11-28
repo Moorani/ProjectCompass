@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { loginUser } from '../api/api';
 import { useAuth } from '../context/AuthContext';
 import './AuthPages.css';
@@ -46,7 +46,7 @@ export default function LoginPage() {
               <input
                 className="form-input"
                 type="email"
-                placeholder="admin@projectcompass.com"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -65,9 +65,6 @@ export default function LoginPage() {
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
-
-          <p className="auth-hint">Demo credentials: admin@projectcompass.com / admin123</p>
-          <p className="auth-link">Don't have an account? <Link to="/register">Register</Link></p>
         </div>
       </div>
     </div>
