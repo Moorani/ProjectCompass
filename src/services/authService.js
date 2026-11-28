@@ -48,6 +48,14 @@ const ensureAdmin = async () => {
     create: { email, password: hashed, role: 'admin' },
   });
   console.log(`Admin account ready: ${email}`);
+
+  // The original seeded admin's password (admin123) was published in the
+  // README, so that account is removed whenever a different admin is set.
+  const LEAKED_ADMIN = 'admin@projectcompass.com';
+  if (email.toLowerCase() !== LEAKED_ADMIN) {
+    const { count } = await prisma.user.deleteMany({ where: { email: LEAKED_ADMIN } });
+    if (count > 0) console.log(`Removed the old default admin account (${LEAKED_ADMIN}).`);
+  }
 };
 
 module.exports = { register, login, ensureAdmin };
