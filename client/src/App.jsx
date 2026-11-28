@@ -10,7 +10,6 @@ import ExplorePage from './pages/ExplorePage';
 import ProjectDetailPage from './pages/ProjectDetailPage';
 import NarrowPage from './pages/NarrowPage';
 import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 import AdminLayout from './pages/admin/AdminLayout';
@@ -18,7 +17,7 @@ import AdminOverview from './pages/admin/AdminOverview';
 import AdminProjects from './pages/admin/AdminProjects';
 import AdminCategories from './pages/admin/AdminCategories';
 
-const HIDE_FOOTER_ON = ['/login', '/register'];
+const HIDE_FOOTER_ON = ['/login'];
 
 export default function App() {
   const location = useLocation();
@@ -38,7 +37,6 @@ export default function App() {
         <Route path="/project/:id" element={<ProjectDetailPage />} />
         <Route path="/narrow" element={<NarrowPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
 
         <Route
           path="/admin"

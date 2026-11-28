@@ -23,7 +23,6 @@ and unstructured online resources. ProjectCompass solves this by offering:
 
 - **Frontend:** https://projectcompass.vercel.app
 - **Backend API:** https://projectcompass-api.onrender.com
-- **Admin login:** admin@projectcompass.com / admin123
 
 ---
 
@@ -37,14 +36,14 @@ and unstructured online resources. ProjectCompass solves this by offering:
 - **Project detail page** — Full brief with breadcrumb navigation, tech stack chips,
   core features, what not to build, optional extensions, and a Narrow My Project CTA
 - **Narrow My Project** — 5-step guided quiz with rule-based filtering, warnings, and a results page
-- **Authentication** — Register and login for admin access
+- **Authentication** — Sign in with a provisioned admin account
 - **Footer** — Consistent site-wide footer with navigation links and brand identity
 
 ### Admin-Facing
 - **Dashboard overview** — Stats cards, category bar chart, difficulty breakdown, recent projects table
 - **Manage projects** — View, search, filter, add, edit, and delete all projects
 - **Manage categories** — View, add, edit, and delete all categories
-- **Protected routes** — All admin pages require a valid JWT token
+- **Protected routes** — Catalog edits require a valid admin session
 
 ---
 
@@ -149,11 +148,13 @@ npm install
 
 Create a `.env` file in the root directory:
 
+```dotenv
 DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/projectcompass"
 PORT=3000
-JWT_SECRET=projectcompass_secret_key_2024
+JWT_SECRET=YOUR_RANDOM_64_HEX_CHARACTER_SECRET
+```
 
-Replace `YOUR_PASSWORD` with your actual PostgreSQL password.
+Replace `YOUR_PASSWORD` with your PostgreSQL password and generate the JWT secret with `openssl rand -hex 32`.
 
 ---
 
@@ -168,7 +169,7 @@ CREATE DATABASE projectcompass;
 Run Prisma migrations to create the tables:
 
 ```bash
-npx prisma migrate dev --name init
+npx prisma migrate dev
 ```
 
 Generate the Prisma client:
@@ -186,7 +187,6 @@ npm run seed
 ```
 
 This creates:
-- 1 admin user: `admin@projectcompass.com` / `admin123`
 - 6 categories
 - 14 curated project ideas
 
@@ -231,9 +231,14 @@ Frontend runs at: `http://localhost:5173`
 Open your browser and go to:
 http://localhost:5173
 
-To access the admin dashboard, go to `/login` and use:
-- Email: `admin@projectcompass.com`
-- Password: `admin123`
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a private environment, then run `npm run admin:provision` from the repository root. Use a unique password of at least 15 characters and at most 72 UTF-8 bytes. Provisioning creates or resets that admin account and invalidates its existing sessions. Sign in at `/login` with the provisioned credentials.
+
+### Upgrading a deployed instance
+
+1. Take the old API offline and back up the database. Old releases allowed public signup to create administrators. Review existing accounts and catalog changes against trusted records.
+2. Set a fresh `JWT_SECRET` on the backend. Run `npx prisma migrate deploy` with the production database connection. The migration preserves accounts and catalog data and removes admin access from every existing account.
+3. Run `npm run admin:provision` against the migrated database for each verified administrator, using a fresh password supplied through a private environment. Remove the provisioning password from that environment when done.
+4. Deploy the updated API and frontend. Set the backend's `CLIENT_URL` to the frontend origin. If the API is behind a reverse proxy, set `TRUST_PROXY_HOPS` to the verified number of trusted hops on every route to the API. With the default value of `0`, requests are limited by their direct connection IP. Login limits are per API process.
 
 ---
 
@@ -246,7 +251,7 @@ ProjectCompass/
 │   ├── prisma/
 │   │   └── client.js                   Shared Prisma client instance
 │   ├── routes/
-│   │   ├── authRoutes.js               POST /api/auth/login, /api/auth/register
+│   │   ├── authRoutes.js               POST /api/auth/login
 │   │   ├── projectRoutes.js            CRUD routes for /api/projects
 │   │   └── categoryRoutes.js           CRUD routes for /api/categories
 │   ├── services/
@@ -285,7 +290,6 @@ ProjectCompass/
 │   │       ├── ProjectDetailPage.jsx / .css
 │   │       ├── NarrowPage.jsx / .css
 │   │       ├── LoginPage.jsx
-│   │       ├── RegisterPage.jsx
 │   │       ├── AuthPages.css
 │   │       ├── NotFoundPage.jsx
 │   │       └── admin/
@@ -311,7 +315,6 @@ ProjectCompass/
 ### Authentication
 | Method | Endpoint | Description | Auth Required |
 |--------|----------|-------------|---------------|
-| POST | /api/auth/register | Create new admin account | No |
 | POST | /api/auth/login | Login and receive JWT token | No |
 
 ### Projects
@@ -319,18 +322,18 @@ ProjectCompass/
 |--------|----------|-------------|---------------|
 | GET | /api/projects | List all projects (supports filters) | No |
 | GET | /api/projects/:id | Get single project with category | No |
-| POST | /api/projects | Create new project | Yes |
-| PUT | /api/projects/:id | Update existing project | Yes |
-| DELETE | /api/projects/:id | Delete a project | Yes |
+| POST | /api/projects | Create new project | Admin |
+| PUT | /api/projects/:id | Update existing project | Admin |
+| DELETE | /api/projects/:id | Delete a project | Admin |
 
 ### Categories
 | Method | Endpoint | Description | Auth Required |
 |--------|----------|-------------|---------------|
 | GET | /api/categories | List all categories with projects | No |
 | GET | /api/categories/:id | Get single category with projects | No |
-| POST | /api/categories | Create new category | Yes |
-| PUT | /api/categories/:id | Update existing category | Yes |
-| DELETE | /api/categories/:id | Delete a category | Yes |
+| POST | /api/categories | Create new category | Admin |
+| PUT | /api/categories/:id | Update existing category | Admin |
+| DELETE | /api/categories/:id | Delete a category | Admin |
 
 ### Query Parameters for GET /api/projects
 | Parameter | Type | Description |

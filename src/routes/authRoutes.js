@@ -1,38 +1,30 @@
 const express = require('express');
-const router = express.Router();
+const { rateLimit } = require('express-rate-limit');
 const authService = require('../services/authService');
 
-router.post('/register', async (req, res) => {
-  try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ success: false, error: 'Email and password are required' });
-    }
-    if (password.length < 6) {
-      return res.status(400).json({ success: false, error: 'Password must be at least 6 characters' });
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({ success: false, error: 'Please provide a valid email address' });
-    }
-    const user = await authService.register({ email, password });
-    res.status(201).json({ success: true, data: user });
-  } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
-  }
+const router = express.Router();
+const limitLogin = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: { success: false, error: 'Too many sign-in attempts. Try again later.' },
 });
 
-router.post('/login', async (req, res) => {
-  try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ success: false, error: 'Email and password are required' });
-    }
-    const result = await authService.login({ email, password });
-    res.json({ success: true, data: result });
-  } catch (error) {
-    res.status(401).json({ success: false, error: error.message });
+router.post('/login', limitLogin, express.json({ limit: '2kb' }), async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const { email, password } = req.body ?? {};
+  if (typeof email !== 'string' || email.length > 254 || !email.trim() ||
+      typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) {
+    return res.status(400).json({ success: false, error: 'Enter a valid email and password' });
   }
+
+  const result = await authService.login({ email: email.trim().toLowerCase(), password });
+  if (!result) {
+    return res.status(401).json({ success: false, error: 'Invalid email or password' });
+  }
+  res.json({ success: true, data: result });
 });
 
 module.exports = router;
