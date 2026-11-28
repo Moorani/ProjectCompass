@@ -27,7 +27,7 @@ export default function HomePage() {
           </p>
           <div className="hero-actions">
             <button className="btn-primary" onClick={() => navigate('/explore')}>
-              Explore Projets
+              Explore Projects
             </button>
             <button className="btn-secondary" onClick={() => navigate('/narrow')}>
               Narrow My Project &rarr;

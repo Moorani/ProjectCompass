@@ -1,8 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const authService = require('../services/authService');
+const { protect } = require('../middleware/authMiddleware');
 
-router.post('/register', async (req, res) => {
+// Creating accounts requires an existing admin's token: the public can't
+// sign themselves up as admins.
+router.post('/register', protect, async (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {

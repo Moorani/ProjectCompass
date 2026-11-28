@@ -31,4 +31,23 @@ const login = async ({ email, password }) => {
   return { token, user: { id: user.id, email: user.email, role: user.role } };
 };
 
-module.exports = { register, login };
+// If ADMIN_EMAIL and ADMIN_PASSWORD are set, make sure that admin exists
+// with that password. Runs on every start, so changing ADMIN_PASSWORD in the
+// hosting dashboard changes the live admin password.
+const ensureAdmin = async () => {
+  const email = process.env.ADMIN_EMAIL;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) return;
+  if (password.length < 12) {
+    throw new Error('ADMIN_PASSWORD must be at least 12 characters');
+  }
+  const hashed = await bcrypt.hash(password, 10);
+  await prisma.user.upsert({
+    where: { email },
+    update: { password: hashed, role: 'admin' },
+    create: { email, password: hashed, role: 'admin' },
+  });
+  console.log(`Admin account ready: ${email}`);
+};
+
+module.exports = { register, login, ensureAdmin };

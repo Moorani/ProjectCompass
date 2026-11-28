@@ -23,7 +23,9 @@ and unstructured online resources. ProjectCompass solves this by offering:
 
 - **Frontend:** https://projectcompass.vercel.app
 - **Backend API:** https://projectcompass-api.onrender.com
-- **Admin login:** admin@projectcompass.com / admin123
+
+The admin dashboard is private. Students can browse, filter and use the
+quiz without an account.
 
 ---
 
@@ -37,7 +39,7 @@ and unstructured online resources. ProjectCompass solves this by offering:
 - **Project detail page** — Full brief with breadcrumb navigation, tech stack chips,
   core features, what not to build, optional extensions, and a Narrow My Project CTA
 - **Narrow My Project** — 5-step guided quiz with rule-based filtering, warnings, and a results page
-- **Authentication** — Register and login for admin access
+- **Authentication** — Admin login; new admin accounts can only be created by a signed-in admin
 - **Footer** — Consistent site-wide footer with navigation links and brand identity
 
 ### Admin-Facing
@@ -133,8 +135,8 @@ body and UI sizes.
 ### Step 1 — Clone the repository 
 
 ```bash
-git clone https://github.com/Morani/ProjectCompass.git
-cd ProjectCompass
+git clone https://github.com/Moorani/projectcompass.git
+cd projectcompass
 ``` 
 
 ---
@@ -149,11 +151,21 @@ npm install
 
 Create a `.env` file in the root directory:
 
-DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/projectcompass"
+```env
+DATABASE_URL="postgresql://postgres:YOUR_DB_PASSWORD@localhost:5432/projectcompass"
 PORT=3000
-JWT_SECRET=projectcompass_secret_key_2024
+JWT_SECRET=a-long-random-string
+ADMIN_EMAIL=you@example.com
+ADMIN_PASSWORD=choose-a-strong-password
+```
 
-Replace `YOUR_PASSWORD` with your actual PostgreSQL password.
+- `JWT_SECRET`: any long random string (32+ characters). Generate one with
+  `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+- `ADMIN_EMAIL` / `ADMIN_PASSWORD`: your admin login (password 12+ characters).
+  The server creates or updates this admin every time it starts, so changing
+  `ADMIN_PASSWORD` changes the admin password.
+
+Never commit `.env`; it is already in `.gitignore`.
 
 ---
 
@@ -186,7 +198,7 @@ npm run seed
 ```
 
 This creates:
-- 1 admin user: `admin@projectcompass.com` / `admin123`
+- your admin user, from `ADMIN_EMAIL` / `ADMIN_PASSWORD`
 - 6 categories
 - 14 curated project ideas
 
@@ -231,9 +243,8 @@ Frontend runs at: `http://localhost:5173`
 Open your browser and go to:
 http://localhost:5173
 
-To access the admin dashboard, go to `/login` and use:
-- Email: `admin@projectcompass.com`
-- Password: `admin123`
+To access the admin dashboard, go to `/login` and sign in with your
+`ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 
 ---
 
@@ -311,7 +322,7 @@ ProjectCompass/
 ### Authentication
 | Method | Endpoint | Description | Auth Required |
 |--------|----------|-------------|---------------|
-| POST | /api/auth/register | Create new admin account | No |
+| POST | /api/auth/register | Create another admin account | Yes |
 | POST | /api/auth/login | Login and receive JWT token | No |
 
 ### Projects

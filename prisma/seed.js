@@ -1,3 +1,4 @@
+require('dotenv').config();
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcryptjs');
 
@@ -6,17 +7,21 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('Seeding database...');
 
-  const hashedPassword = await bcrypt.hash('admin123', 10);
-  await prisma.user.upsert({
-    where: { email: 'admin@projectcompass.com' },
-    update: {},
-    create: {
-      email: 'admin@projectcompass.com',
-      password: hashedPassword,
-      role: 'admin',
-    },
-  });
-  console.log('Admin user created: admin@projectcompass.com / admin123');
+  // The admin comes from ADMIN_EMAIL / ADMIN_PASSWORD in .env — never a
+  // password written in the code.
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (adminEmail && adminPassword) {
+    const hashedPassword = await bcrypt.hash(adminPassword, 10);
+    await prisma.user.upsert({
+      where: { email: adminEmail },
+      update: { password: hashedPassword, role: 'admin' },
+      create: { email: adminEmail, password: hashedPassword, role: 'admin' },
+    });
+    console.log(`Admin user ready: ${adminEmail}`);
+  } else {
+    console.log('Skipping admin user: set ADMIN_EMAIL and ADMIN_PASSWORD in .env to create one.');
+  }
 
   const categories = [
     { name: 'Web Applications', icon: 'web', description: 'Browser-based apps serving real user needs — CRUD tools, dashboards, and community platforms.' },
